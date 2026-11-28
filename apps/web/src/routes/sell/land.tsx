@@ -3,13 +3,22 @@ import { useState, type ChangeEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { createListing, uploadImageDataUrl } from '@/lib/api';
 import { PropertyPolygonMap } from '@/components/sell/PropertyPolygonMap';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
+import {
+  DEED_ORIGIN_OPTIONS,
+  DOC_AVAILABILITY_OPTIONS,
+  KERALA_TERM_TOOLTIPS,
+  LAND_DOCUMENT_FIELDS,
+  LAND_USE_OPTIONS,
+} from '@/lib/land-terms';
+import type { DeedOrigin, DocAvailability, LandUseType } from '@/types/property';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { ImagePlus, Check, MapPin, X } from 'lucide-react';
+import { ImagePlus, Check, MapPin, X, FileText } from 'lucide-react';
 
 export const Route = createFileRoute('/sell/land')({
   component: PostLandPage,
@@ -24,6 +33,25 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+type DocFlagsState = Record<
+  | 'titleDeed'
+  | 'encumbranceCertificate'
+  | 'thandaper'
+  | 'digitalSketch'
+  | 'landTaxReceipt'
+  | 'possessionCertificate',
+  DocAvailability
+>;
+
+const INITIAL_DOC_FLAGS: DocFlagsState = {
+  titleDeed: 'NOT_STATED',
+  encumbranceCertificate: 'NOT_STATED',
+  thandaper: 'NOT_STATED',
+  digitalSketch: 'NOT_STATED',
+  landTaxReceipt: 'NOT_STATED',
+  possessionCertificate: 'NOT_STATED',
+};
+
 function PostLandPage() {
   const navigate = useNavigate();
 
@@ -37,8 +65,15 @@ function PostLandPage() {
   const [facing, setFacing] = useState('East');
   const [roadWidthFt, setRoadWidthFt] = useState('30');
   const [boundaryWall, setBoundaryWall] = useState(true);
-  const [titleStatus, setTitleStatus] = useState('A-Khata');
-  const [bankApproved, setBankApproved] = useState(true);
+  const [titleStatus, setTitleStatus] = useState('');
+  const [bankApproved, setBankApproved] = useState(false);
+
+  // Documents & land status (all optional)
+  const [surveyNumber, setSurveyNumber] = useState('');
+  const [landUseType, setLandUseType] = useState<LandUseType | ''>('');
+  const [deedOrigin, setDeedOrigin] = useState<DeedOrigin | ''>('');
+  const [docFlags, setDocFlags] = useState<DocFlagsState>(INITIAL_DOC_FLAGS);
+
   const [locationName, setLocationName] = useState('Devanahalli, Bengaluru');
   const [polygonCoords, setPolygonCoords] = useState<[number, number][]>([]);
   const [mappedAreaSqFt, setMappedAreaSqFt] = useState(0);
@@ -75,8 +110,12 @@ function PostLandPage() {
           facing,
           roadWidthFt: Number(roadWidthFt) || undefined,
           boundaryWall,
-          titleStatus,
+          titleStatus: titleStatus || undefined,
           bankApproved,
+          surveyNumber: surveyNumber.trim() || undefined,
+          landUseType: landUseType || undefined,
+          deedOrigin: deedOrigin || undefined,
+          ...docFlags,
           boundaryPolygon: polygonCoords.length >= 3 ? polygonCoords : undefined,
           mappedAreaSqFt: mappedAreaSqFt || undefined,
         },
@@ -118,7 +157,7 @@ function PostLandPage() {
           Post Land or Plot
         </h1>
         <p className="text-sm text-muted-foreground">
-          Trace exact plot boundaries on the satellite map so buyers can verify dimensions and frontage.
+          Trace plot boundaries on the satellite map and declare land status & documents honestly.
         </p>
       </div>
 
@@ -174,10 +213,10 @@ function PostLandPage() {
           </CardContent>
         </Card>
 
-        {/* 2. Plot Specs & Title */}
+        {/* 2. Plot Specs */}
         <Card className="rounded-3xl border-border">
           <CardContent className="p-6 space-y-4">
-            <h2 className="text-lg font-bold">Plot Details & Documentation</h2>
+            <h2 className="text-lg font-bold">Plot Details</h2>
 
             <div className="space-y-1.5">
               <Label htmlFor="land-title">Listing Title</Label>
@@ -185,7 +224,7 @@ function PostLandPage() {
                 id="land-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. 2,400 sq.ft East-Facing A-Khata Plot in Devanahalli"
+                placeholder="e.g. 10 Cent Garden Plot in Kakkanad"
                 className="rounded-xl"
               />
             </div>
@@ -267,13 +306,14 @@ function PostLandPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="land-title-status">Title / Approval Status</Label>
+                <Label htmlFor="land-title-status">Title Status (Seller-declared)</Label>
                 <select
                   id="land-title-status"
                   value={titleStatus}
                   onChange={(e) => setTitleStatus(e.target.value)}
                   className="w-full h-10 rounded-xl border border-input bg-background px-3 text-sm"
                 >
+                  <option value="">Not stated</option>
                   {['A-Khata', 'Clear Title', 'RERA Approved', 'DTCP Approved', 'B-Khata'].map((t) => (
                     <option key={t} value={t}>
                       {t}
@@ -290,7 +330,7 @@ function PostLandPage() {
               </div>
               <div className="flex items-center gap-2.5">
                 <Switch checked={bankApproved} onCheckedChange={setBankApproved} id="bank-switch" />
-                <Label htmlFor="bank-switch">Bank Loan Approved</Label>
+                <Label htmlFor="bank-switch">Seller says: Bank Loan Eligible</Label>
               </div>
             </div>
 
@@ -301,7 +341,7 @@ function PostLandPage() {
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe proximity to highways/metro, water/electricity lines, EC status..."
+                placeholder="Describe proximity to main roads, water/electricity lines, and access..."
                 className="rounded-2xl"
               />
             </div>
@@ -327,6 +367,125 @@ function PostLandPage() {
                     </button>
                   </div>
                 ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 3. Documents & land status (All Optional, Low-Friction) */}
+        <Card className="rounded-3xl border-border">
+          <CardContent className="p-6 space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <FileText size={18} className="text-accent" />
+                Documents &amp; land status
+                <span className="text-xs font-normal text-muted-foreground">(all optional)</span>
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Shown as declared by you. Buyers are advised to get an independent title search before paying any advance.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="land-survey">Survey Number</Label>
+                <Input
+                  id="land-survey"
+                  value={surveyNumber}
+                  onChange={(e) => setSurveyNumber(e.target.value)}
+                  placeholder="e.g. 312/4-2"
+                  className="rounded-xl"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="land-use">Land Use Type</Label>
+                <select
+                  id="land-use"
+                  value={landUseType}
+                  onChange={(e) => setLandUseType(e.target.value as LandUseType | '')}
+                  className="w-full h-10 rounded-xl border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">Not stated</option>
+                  {LAND_USE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="deed-origin" className="inline-flex items-center gap-1.5">
+                  <span>Deed Origin</span>
+                  <InfoTooltip
+                    text={KERALA_TERM_TOOLTIPS.pattayam}
+                    label="What is Pattayam?"
+                  />
+                </Label>
+                <select
+                  id="deed-origin"
+                  value={deedOrigin}
+                  onChange={(e) => setDeedOrigin(e.target.value as DeedOrigin | '')}
+                  className="w-full h-10 rounded-xl border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">Not stated</option>
+                  {DEED_ORIGIN_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Tri-state Document Availability Flags */}
+            <div className="space-y-2.5 pt-2 border-t border-border/60">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                Documents available with seller
+              </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {LAND_DOCUMENT_FIELDS.map((doc) => {
+                  const val = docFlags[doc.key];
+                  return (
+                    <div
+                      key={doc.key}
+                      className="p-3 rounded-2xl bg-muted/30 border border-border/80 flex items-center justify-between gap-2"
+                    >
+                      <span className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                        <span>{doc.label}</span>
+                        <InfoTooltip text={doc.tooltip} label={`Explain ${doc.label}`} />
+                      </span>
+
+                      <div className="grid grid-cols-3 p-0.5 rounded-xl bg-muted border border-border shrink-0">
+                        {DOC_AVAILABILITY_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              setDocFlags((prev) => ({ ...prev, [doc.key]: opt.value }))
+                            }
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                              val === opt.value
+                                ? opt.value === 'YES'
+                                  ? 'bg-emerald-600 text-white shadow-sm'
+                                  : opt.value === 'NO'
+                                  ? 'bg-rose-600 text-white shadow-sm'
+                                  : 'bg-background text-foreground shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            {opt.value === 'YES'
+                              ? 'Yes'
+                              : opt.value === 'NO'
+                              ? 'No'
+                              : 'Not stated'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </CardContent>

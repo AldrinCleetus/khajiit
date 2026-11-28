@@ -10,8 +10,16 @@ import {
 } from '@/lib/api';
 import { ValuationBadge } from '@/components/ValuationBadge';
 import { ListingLocationMap } from '@/components/ListingLocationMap';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useFavorites } from '@/hooks/useFavorites';
+import {
+  KERALA_TERM_TOOLTIPS,
+  LAND_DOCUMENT_FIELDS,
+  formatDeedOriginLabel,
+  formatDocAvailability,
+  formatLandUseLabel,
+} from '@/lib/land-terms';
 import {
   ArrowLeft,
   ShieldCheck,
@@ -24,7 +32,9 @@ import {
   Send,
   Gavel,
   FileCheck,
+  FileText,
   Heart,
+  User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -141,7 +151,7 @@ function ListingDetailPage() {
     listing.images?.[0]?.url ||
     'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80';
 
-  const specs = isPlot
+  const specs: { label: string; value: string; tooltip?: string }[] = isPlot
     ? [
         m?.plotArea && m?.plotUnit
           ? { label: 'Plot Area', value: `${m.plotArea} ${m.plotUnit}` }
@@ -151,13 +161,24 @@ function ListingDetailPage() {
         m?.pricePerSqFt
           ? { label: 'Price / Sq. Ft.', value: `₹${m.pricePerSqFt.toLocaleString('en-IN')} / sq.ft` }
           : null,
-        m?.titleStatus ? { label: 'Title / Approval', value: m.titleStatus } : null,
+        { label: 'Land Use (Seller-declared)', value: formatLandUseLabel(m?.landUseType) },
+        { label: 'Survey Number', value: m?.surveyNumber || 'Not stated' },
+        {
+          label: 'Deed Origin',
+          value: formatDeedOriginLabel(m?.deedOrigin),
+          tooltip:
+            m?.deedOrigin === 'PATTAYAM_GOVT_ASSIGNMENT'
+              ? (KERALA_TERM_TOOLTIPS.pattayam as string)
+              : undefined,
+        },
+        m?.titleStatus
+          ? { label: 'Seller says (Title)', value: m.titleStatus }
+          : null,
         m?.facing ? { label: 'Facing', value: `${m.facing} Facing` } : null,
         m?.dimensions ? { label: 'Dimensions', value: m.dimensions } : null,
         m?.roadWidthFt ? { label: 'Approach Road', value: `${m.roadWidthFt} ft` } : null,
         { label: 'Boundary Wall', value: m?.boundaryWall ? 'Built & Demarcated' : 'Open Plot' },
-        { label: 'Bank Loan', value: m?.bankApproved ? 'Pre-Approved' : 'Verify with Bank' },
-      ].filter((s): s is { label: string; value: string } => Boolean(s))
+      ].filter((s): s is { label: string; value: string; tooltip?: string } => Boolean(s))
     : [
         m?.bhk ? { label: 'Configuration', value: `${m.bhk} BHK` } : null,
         m?.builtUpAreaSqFt
@@ -221,9 +242,18 @@ function ListingDetailPage() {
             <div className="absolute top-4 left-4 flex items-center gap-2">
               <ValuationBadge status={listing.valuation} />
               {m?.titleStatus && (
-                <Badge className="bg-black/75 text-white border-0 rounded-full text-xs gap-1">
-                  <FileCheck size={12} className="text-emerald-400" />
-                  {m.titleStatus}
+                <Badge className="bg-black/80 text-white border-0 rounded-full text-xs gap-1">
+                  {isPlot ? (
+                    <>
+                      <FileText size={12} className="text-sky-300" />
+                      <span>Seller says: {m.titleStatus}</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileCheck size={12} className="text-emerald-400" />
+                      <span>{m.titleStatus}</span>
+                    </>
+                  )}
                 </Badge>
               )}
             </div>
@@ -239,7 +269,7 @@ function ListingDetailPage() {
           {/* Specs Grid */}
           <div className="space-y-3">
             <h2 className="text-lg font-bold text-foreground">
-              {isPlot ? 'Plot & Title Specifications' : 'Property Specifications'}
+              {isPlot ? 'Plot & Land Details (Seller-Declared)' : 'Property Specifications'}
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {specs.map((spec) => (
@@ -247,14 +277,65 @@ function ListingDetailPage() {
                   key={spec.label}
                   className="p-3.5 rounded-2xl bg-card border border-border/80 space-y-1"
                 >
-                  <span className="text-[11px] font-medium text-muted-foreground block">
-                    {spec.label}
+                  <span className="text-[11px] font-medium text-muted-foreground inline-flex items-center gap-1">
+                    <span>{spec.label}</span>
+                    {spec.tooltip && <InfoTooltip text={spec.tooltip} label={spec.label} />}
                   </span>
                   <span className="text-sm font-bold text-foreground block">{spec.value}</span>
                 </div>
               ))}
             </div>
           </div>
+
+          {/* Documents Declared by Seller (Land only) */}
+          {isPlot && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+                  <FileText size={18} className="text-accent" />
+                  Documents declared by seller
+                </h2>
+                <span className="text-xs text-muted-foreground">Self-reported by seller</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {LAND_DOCUMENT_FIELDS.map((doc) => {
+                  const status = m?.[doc.key] ?? 'NOT_STATED';
+                  const statusLabel = formatDocAvailability(status);
+                  return (
+                    <div
+                      key={doc.key}
+                      className="px-4 py-3 rounded-2xl bg-card border border-border/80 flex items-center justify-between gap-2"
+                    >
+                      <span className="text-xs font-semibold text-foreground inline-flex items-center gap-1.5">
+                        <span>{doc.label}</span>
+                        <InfoTooltip text={doc.tooltip} label={`What is ${doc.label}?`} />
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={`rounded-full text-[11px] font-semibold ${
+                          status === 'YES'
+                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
+                            : status === 'NO'
+                            ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/40'
+                            : 'bg-muted text-muted-foreground border-border'
+                        }`}
+                      >
+                        {statusLabel}
+                      </Badge>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
+                <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <span>
+                  Khajiit does not verify titles or documents. Hire a lawyer to do a title search before paying any advance.
+                </span>
+              </div>
+            </div>
+          )}
 
           {/* Description */}
           <div className="space-y-2">
@@ -373,7 +454,7 @@ function ListingDetailPage() {
               {listing.publicOffers && listing.publicOffers.length > 0 && (
                 <div className="space-y-2 pt-2 border-t border-border/60">
                   <span className="text-xs font-bold text-muted-foreground">
-                    Recent Verified Offers ({listing.publicOffers.length})
+                    {isPlot ? 'Recent Offers' : 'Recent Verified Offers'} ({listing.publicOffers.length})
                   </span>
                   <div className="space-y-1.5">
                     {listing.publicOffers.map((o) => (
@@ -383,7 +464,9 @@ function ListingDetailPage() {
                       >
                         <span className="flex items-center gap-1.5 font-medium">
                           {o.buyerName}
-                          {o.verified && <CheckCircle2 size={12} className="text-emerald-500" />}
+                          {!isPlot && o.verified && (
+                            <CheckCircle2 size={12} className="text-emerald-500" />
+                          )}
                         </span>
                         <span className="font-bold text-foreground">
                           {formatPrice(o.amount, !isRent)}
@@ -418,7 +501,19 @@ function ListingDetailPage() {
                       {listing.seller.storeProfile?.storeName || listing.seller.name}
                     </div>
                     <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                      {listing.seller.userType === 'BUSINESS' ? (
+                      {isPlot ? (
+                        listing.seller.userType === 'BUSINESS' ? (
+                          <>
+                            <Building2 size={13} className="text-accent" />
+                            <span>Seller-declared: Developer</span>
+                          </>
+                        ) : (
+                          <>
+                            <User size={13} className="text-muted-foreground" />
+                            <span>Seller-declared: Owner</span>
+                          </>
+                        )
+                      ) : listing.seller.userType === 'BUSINESS' ? (
                         <>
                           <Building2 size={13} className="text-accent" />
                           <span>Verified Developer</span>
@@ -438,14 +533,19 @@ function ListingDetailPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 text-[11px]">
-                  {listing.seller.isPhoneVerified && (
+                  {!isPlot && listing.seller.isPhoneVerified && (
                     <Badge variant="secondary" className="rounded-full">
                       ✓ Phone Verified
                     </Badge>
                   )}
-                  {listing.seller.storeProfile?.isGstVerified && (
+                  {!isPlot && listing.seller.storeProfile?.isGstVerified && (
                     <Badge variant="secondary" className="rounded-full">
                       ✓ GST Registered
+                    </Badge>
+                  )}
+                  {isPlot && (
+                    <Badge variant="secondary" className="rounded-full">
+                      Seller-declared profile
                     </Badge>
                   )}
                   <Badge variant="secondary" className="rounded-full">

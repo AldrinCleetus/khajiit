@@ -74,6 +74,10 @@ function LandLandingPage() {
       minRoadWidthFt: filters.minRoadWidthFt ? Number(filters.minRoadWidthFt) : undefined,
       boundaryWall: filters.boundaryWall === 'true' ? true : undefined,
       titleStatus: filters.titleStatus || undefined,
+      landUseType:
+        filters.landUse && filters.landUse !== 'EXCLUDE_PADDY' ? filters.landUse : undefined,
+      excludeLandUse: filters.landUse === 'EXCLUDE_PADDY' ? 'PADDY_WETLAND' : undefined,
+      thandaper: filters.thandaperAvailable ? ('YES' as const) : undefined,
       sellerType: filters.sellerType || undefined,
     };
   }, [filters, activeBbox, zoom, sort]);
@@ -195,7 +199,7 @@ function LandLandingPage() {
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Satellite plot crops with verified boundaries
+                  Satellite plot crops with seller-drawn boundaries
                 </p>
               )}
             </div>

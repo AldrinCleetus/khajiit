@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MapPin, Layers, CheckCircle2 } from 'lucide-react';
+import { MapPin, Layers } from 'lucide-react';
 
 interface ListingLocationMapProps {
   isPlot?: boolean;
@@ -146,8 +146,8 @@ export function ListingLocationMap({
         <div className="absolute top-3 left-3 z-[400] flex items-center gap-2">
           {isPlot && polygonCoordinates?.length ? (
             <Badge className="bg-background/95 backdrop-blur-md text-foreground border border-border shadow-md gap-1.5 py-1 px-3 text-xs font-semibold">
-              <CheckCircle2 size={14} className="text-emerald-500" />
-              Verified Plot Boundary
+              <MapPin size={14} className="text-sky-500" />
+              Seller-drawn Plot Boundary
               {mappedAreaSqFt ? ` (${mappedAreaSqFt.toLocaleString('en-IN')} sq.ft)` : ''}
             </Badge>
           ) : (

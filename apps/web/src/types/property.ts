@@ -2,6 +2,18 @@ export type PropertyCategory = 'LAND_PLOTS' | 'HOUSES_APARTMENTS';
 export type PriceType = 'SALE' | 'RENT';
 export type ValuationTier = 'GREAT_DEAL' | 'FAIR_PRICE' | 'OVERPRICED' | 'PENDING';
 export type UserType = 'INDIVIDUAL' | 'BUSINESS';
+export type LandUseType =
+  | 'GARDEN_DRY_LAND'
+  | 'PADDY_WETLAND'
+  | 'CONVERTED'
+  | 'COMMERCIAL'
+  | 'OTHER';
+export type DeedOrigin =
+  | 'STANDALONE_DEED'
+  | 'PATTAYAM_GOVT_ASSIGNMENT'
+  | 'INHERITED'
+  | 'OTHER';
+export type DocAvailability = 'YES' | 'NO' | 'NOT_STATED';
 
 export interface PropertyMeta {
   id: string;
@@ -25,6 +37,15 @@ export interface PropertyMeta {
   roadWidthFt?: number | null;
   titleStatus?: string | null;
   bankApproved?: boolean;
+  surveyNumber?: string | null;
+  landUseType?: LandUseType | null;
+  deedOrigin?: DeedOrigin | null;
+  titleDeed?: DocAvailability;
+  encumbranceCertificate?: DocAvailability;
+  thandaper?: DocAvailability;
+  digitalSketch?: DocAvailability;
+  landTaxReceipt?: DocAvailability;
+  possessionCertificate?: DocAvailability;
   boundaryPolygon?: [number, number][] | null;
   mappedAreaSqFt?: number | null;
 }

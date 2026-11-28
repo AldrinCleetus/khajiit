@@ -2,18 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { InfoTooltip } from '@/components/ui/info-tooltip';
+import { KERALA_TERM_TOOLTIPS, LAND_USE_OPTIONS, formatLandUseLabel } from '@/lib/land-terms';
+import type { LandUseType } from '@/types/property';
 import {
   Search,
   SlidersHorizontal,
   X,
   RotateCcw,
   Heart,
-  ShieldCheck,
+  User,
   Building2,
+  FileCheck2,
 } from 'lucide-react';
 
 export type AreaUnit = 'sq_ft' | 'cent' | 'acre';
 export type PriceMode = 'total' | 'rate';
+export type LandUseFilter = '' | 'EXCLUDE_PADDY' | LandUseType;
 
 export interface LandFiltersState {
   search: string;
@@ -27,6 +32,8 @@ export interface LandFiltersState {
   minRoadWidthFt: string;
   boundaryWall: '' | 'true';
   titleStatus: string;
+  landUse: LandUseFilter;
+  thandaperAvailable: boolean;
   sellerType: '' | 'INDIVIDUAL' | 'BUSINESS';
   onlySaved: boolean;
 }
@@ -43,6 +50,8 @@ export const INITIAL_LAND_FILTERS: LandFiltersState = {
   minRoadWidthFt: '',
   boundaryWall: '',
   titleStatus: '',
+  landUse: '',
+  thandaperAvailable: false,
   sellerType: '',
   onlySaved: false,
 };
@@ -125,13 +134,13 @@ export function LandFilterBar({
     Boolean(filters.minRoadWidthFt),
     Boolean(filters.boundaryWall),
     Boolean(filters.titleStatus),
+    Boolean(filters.landUse),
     Boolean(filters.sellerType),
   ].filter(Boolean).length;
 
   const unitLabel =
     filters.areaUnit === 'sq_ft' ? 'Sq.Ft' : filters.areaUnit === 'cent' ? 'Cent' : 'Acre';
 
-  // Build removable active filter chips
   const activeChips: { id: string; label: string; onClear: () => void }[] = [];
   if (hasBudget) {
     const minFmt = filters.minVal ? Number(filters.minVal).toLocaleString('en-IN') : '0';
@@ -152,6 +161,19 @@ export function LandFilterBar({
       onClear: () => onChange({ ...filters, minArea: '', maxArea: '' }),
     });
   }
+  if (filters.landUse === 'EXCLUDE_PADDY') {
+    activeChips.push({
+      id: 'landUse',
+      label: 'Exclude Paddy / Wetland',
+      onClear: () => update('landUse', ''),
+    });
+  } else if (filters.landUse) {
+    activeChips.push({
+      id: 'landUse',
+      label: formatLandUseLabel(filters.landUse),
+      onClear: () => update('landUse', ''),
+    });
+  }
   if (filters.facing) {
     activeChips.push({
       id: 'facing',
@@ -169,7 +191,7 @@ export function LandFilterBar({
   if (filters.titleStatus) {
     activeChips.push({
       id: 'title',
-      label: filters.titleStatus,
+      label: `Seller says: ${filters.titleStatus}`,
       onClear: () => update('titleStatus', ''),
     });
   }
@@ -183,7 +205,7 @@ export function LandFilterBar({
   if (filters.sellerType) {
     activeChips.push({
       id: 'seller',
-      label: filters.sellerType === 'INDIVIDUAL' ? 'Direct Owner' : 'Developer',
+      label: filters.sellerType === 'INDIVIDUAL' ? 'Listed as Owner' : 'Listed as Developer',
       onClear: () => update('sellerType', ''),
     });
   }
@@ -193,10 +215,9 @@ export function LandFilterBar({
       ref={barRef}
       className="relative border-b border-border bg-background/95 backdrop-blur-md px-4 sm:px-6 py-2 z-40"
     >
-      {/* Single Slim Filter Row (~48px) */}
+      {/* Single Slim Filter Row */}
       <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
-        {/* Search */}
-        <div className="relative w-44 sm:w-60 shrink-0">
+        <div className="relative w-44 sm:w-56 shrink-0">
           <Search
             size={14}
             className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
@@ -228,6 +249,23 @@ export function LandFilterBar({
             </Badge>
           )}
         </Button>
+
+        {/* Optional Quick Chip: Thandaper Available */}
+        <div className="inline-flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => update('thandaperAvailable', !filters.thandaperAvailable)}
+            className={`h-8 px-3 rounded-full text-xs font-semibold border transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+              filters.thandaperAvailable
+                ? 'bg-accent text-white border-accent'
+                : 'bg-card text-foreground/85 border-border hover:bg-muted/40'
+            }`}
+          >
+            <FileCheck2 size={13} />
+            <span>Thandaper available</span>
+          </button>
+          <InfoTooltip text={KERALA_TERM_TOOLTIPS.thandaper} label="What is Thandaper?" />
+        </div>
 
         {/* Saved Shortlist Chip */}
         <button
@@ -264,7 +302,7 @@ export function LandFilterBar({
           </button>
         ))}
 
-        {(activeChips.length > 0 || filters.onlySaved || filters.search) && (
+        {(activeChips.length > 0 || filters.onlySaved || filters.thandaperAvailable || filters.search) && (
           <Button
             type="button"
             variant="ghost"
@@ -278,9 +316,9 @@ export function LandFilterBar({
         )}
       </div>
 
-      {/* Collapsed-by-default Overlay Filter Panel (Never pushes map down) */}
+      {/* Collapsed-by-default Overlay Filter Panel */}
       {filtersOpen && (
-        <div className="absolute left-4 right-4 sm:left-6 sm:right-auto sm:w-[620px] top-12 p-5 rounded-3xl bg-popover border border-border shadow-2xl z-[600] space-y-4">
+        <div className="absolute left-4 right-4 sm:left-6 sm:right-auto sm:w-[640px] top-12 p-5 rounded-3xl bg-popover border border-border shadow-2xl z-[600] space-y-4">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h3 className="text-sm font-bold text-foreground">Filter Land & Plots</h3>
             <div className="flex items-center gap-2">
@@ -305,7 +343,7 @@ export function LandFilterBar({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Price / Rate with High-Contrast Segmented Control */}
+            {/* Budget / Rate */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-foreground">Budget / Rate</span>
@@ -354,7 +392,7 @@ export function LandFilterBar({
               </div>
             </div>
 
-            {/* Plot Area with High-Contrast Segmented Control */}
+            {/* Plot Area */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-foreground">Plot Area</span>
@@ -405,6 +443,26 @@ export function LandFilterBar({
               </div>
             </div>
 
+            {/* Land Use Type (including Exclude Paddy / Wetland) */}
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-foreground block">
+                Land Use (Seller-Declared)
+              </span>
+              <select
+                value={filters.landUse}
+                onChange={(e) => update('landUse', e.target.value as LandUseFilter)}
+                className="w-full h-9 rounded-xl border border-input bg-background px-2.5 text-xs"
+              >
+                <option value="">Any Land Use</option>
+                <option value="EXCLUDE_PADDY">Exclude Paddy / Wetland</option>
+                {LAND_USE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Facing & Road Width */}
             <div className="space-y-2">
               <span className="text-xs font-bold text-foreground block">Facing & Road Width</span>
@@ -434,19 +492,21 @@ export function LandFilterBar({
               </div>
             </div>
 
-            {/* Title Status & Boundary Wall */}
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-foreground block">Title & Boundary</span>
+            {/* Seller-declared Title Status & Boundary Wall */}
+            <div className="sm:col-span-2 space-y-2">
+              <span className="text-xs font-bold text-foreground block">
+                Seller-Declared Status & Boundary
+              </span>
               <div className="flex items-center gap-2">
                 <select
                   value={filters.titleStatus}
                   onChange={(e) => update('titleStatus', e.target.value)}
                   className="flex-1 h-9 rounded-xl border border-input bg-background px-2.5 text-xs"
                 >
-                  <option value="">All Titles</option>
+                  <option value="">Any Declared Status</option>
                   {TITLE_OPTIONS.map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      Seller says: {t}
                     </option>
                   ))}
                 </select>
@@ -468,7 +528,7 @@ export function LandFilterBar({
             </div>
           </div>
 
-          {/* Seller Type & City Jump Footer */}
+          {/* Seller-declared Type & City Jump Footer */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
             <div className="flex items-center gap-2">
               <button
@@ -478,12 +538,12 @@ export function LandFilterBar({
                 }
                 className={`h-8 px-3 rounded-full text-xs font-semibold border inline-flex items-center gap-1 cursor-pointer ${
                   filters.sellerType === 'INDIVIDUAL'
-                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-background text-foreground border-border'
                 }`}
               >
-                <ShieldCheck size={13} />
-                Direct Owner
+                <User size={13} />
+                Listed as Owner
               </button>
               <button
                 type="button"
@@ -497,7 +557,7 @@ export function LandFilterBar({
                 }`}
               >
                 <Building2 size={13} />
-                Developer
+                Listed as Developer
               </button>
             </div>
 

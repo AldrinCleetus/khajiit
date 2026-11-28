@@ -7,7 +7,7 @@ import { ListingCard } from '@/components/ListingCard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Building2, ShieldCheck, Star, MapPin, Plus, Heart } from 'lucide-react';
+import { Building2, Star, MapPin, Plus, Heart, User } from 'lucide-react';
 
 export const Route = createFileRoute('/profile')({
   component: ProfilePage,
@@ -38,8 +38,8 @@ function ProfilePage() {
               <h1 className="text-2xl font-extrabold text-foreground">
                 {roleView === 'BUSINESS' ? 'AcreGreen Realty LLP' : 'Ananya Menon'}
               </h1>
-              <Badge className="rounded-full bg-emerald-600 text-white text-xs">
-                {roleView === 'BUSINESS' ? 'GST Verified Developer' : 'Verified Owner'}
+              <Badge variant="secondary" className="rounded-full text-xs">
+                {roleView === 'BUSINESS' ? 'Seller-declared: Developer' : 'Seller-declared: Owner'}
               </Badge>
             </div>
             <p className="text-sm text-muted-foreground flex items-center gap-3">
@@ -50,7 +50,7 @@ function ProfilePage() {
                 <Star size={14} className="text-amber-500 fill-current" /> 4.9 Rating
               </span>
               <span className="inline-flex items-center gap-1">
-                <ShieldCheck size={14} className="text-emerald-600" /> Phone & ID Verified
+                <User size={14} /> Seller-declared profile
               </span>
             </p>
           </div>

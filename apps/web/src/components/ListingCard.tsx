@@ -3,7 +3,7 @@ import { ValuationBadge } from './ValuationBadge';
 import { usePreferences } from '../hooks/usePreferences';
 import { useFavorites } from '../hooks/useFavorites';
 import { PlotSatelliteThumbnail } from './land/PlotSatelliteThumbnail';
-import { MapPin, ShieldCheck, Building2, Star, CheckCircle2, Heart } from 'lucide-react';
+import { MapPin, ShieldCheck, Building2, Star, CheckCircle2, Heart, FileText, User } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { PropertyListing } from '@/types/property';
@@ -164,9 +164,18 @@ export function ListingCard({
 
             {listing.propertyMeta?.titleStatus && (
               <div className="absolute bottom-2 left-2 z-20 pointer-events-none">
-                <Badge className="bg-black/75 backdrop-blur-sm text-white border-0 text-[10px] font-semibold gap-1 px-2 py-0.5 rounded-full">
-                  <CheckCircle2 size={10} className="text-emerald-400" />
-                  {listing.propertyMeta.titleStatus}
+                <Badge className="bg-black/80 backdrop-blur-sm text-white border-0 text-[10px] font-semibold gap-1 px-2 py-0.5 rounded-full">
+                  {isLand ? (
+                    <>
+                      <FileText size={10} className="text-sky-300" />
+                      <span>Seller says: {listing.propertyMeta.titleStatus}</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 size={10} className="text-emerald-400" />
+                      <span>{listing.propertyMeta.titleStatus}</span>
+                    </>
+                  )}
                 </Badge>
               </div>
             )}
@@ -201,7 +210,19 @@ export function ListingCard({
             <span className="truncate">{listing.locationName}</span>
           </span>
           <span className="flex items-center gap-1 shrink-0 font-medium text-foreground/75">
-            {isDeveloper ? (
+            {isLand ? (
+              isDeveloper ? (
+                <>
+                  <Building2 size={12} className="text-accent" />
+                  <span>Listed as Developer</span>
+                </>
+              ) : (
+                <>
+                  <User size={12} className="text-muted-foreground" />
+                  <span>Listed as Owner</span>
+                </>
+              )
+            ) : isDeveloper ? (
               <>
                 <Building2 size={12} className="text-accent" />
                 <span>Developer</span>

@@ -39,6 +39,27 @@ enum PriceType {
   RENT
 }
 
+enum LandUseType {
+  GARDEN_DRY_LAND
+  PADDY_WETLAND
+  CONVERTED
+  COMMERCIAL
+  OTHER
+}
+
+enum DeedOrigin {
+  STANDALONE_DEED
+  PATTAYAM_GOVT_ASSIGNMENT
+  INHERITED
+  OTHER
+}
+
+enum DocAvailability {
+  YES
+  NO
+  NOT_STATED
+}
+
 // ── User & Developer / Storefront ──────────────────────────────────────
 
 model User {
@@ -203,8 +224,19 @@ model PropertyMetadata {
   facing              String?      // "East", "North", etc.
   boundaryWall        Boolean      @default(false)
   roadWidthFt         Float?
-  titleStatus         String?      // "A-Khata", "B-Khata", "Clear Title", "DTCP Approved", "RERA Approved"
+  titleStatus         String?      // Seller-declared status e.g. "A-Khata", "Clear Title"
   bankApproved        Boolean      @default(false)
+  surveyNumber        String?
+  landUseType         LandUseType?
+  deedOrigin          DeedOrigin?
+
+  // Seller-declared document availability flags
+  titleDeed               DocAvailability @default(NOT_STATED)
+  encumbranceCertificate  DocAvailability @default(NOT_STATED)
+  thandaper               DocAvailability @default(NOT_STATED)
+  digitalSketch           DocAvailability @default(NOT_STATED)
+  landTaxReceipt          DocAvailability @default(NOT_STATED)
+  possessionCertificate   DocAvailability @default(NOT_STATED)
 
   // GeoJSON for frontend rendering + Native PostGIS Polygon for spatial validation
   boundaryPolygon     Json?        // Array of [lat, lng] pairs or GeoJSON

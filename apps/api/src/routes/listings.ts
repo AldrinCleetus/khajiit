@@ -1,5 +1,14 @@
 import { FastifyInstance } from 'fastify';
-import { Prisma, PropertyCategory, PriceType, ListingType, ValuationTier } from '@prisma/client';
+import {
+  Prisma,
+  PropertyCategory,
+  PriceType,
+  ListingType,
+  ValuationTier,
+  LandUseType,
+  DeedOrigin,
+  DocAvailability,
+} from '@prisma/client';
 import { prisma } from '../db.js';
 import { AuthenticatedRequest, verifyToken } from '../middleware/auth.js';
 import { validateOfferThreshold } from '../services/offerValidator.js';
@@ -154,6 +163,9 @@ export async function listingRoutes(fastify: FastifyInstance) {
       minRoadWidthFt?: string;
       boundaryWall?: string;
       titleStatus?: string;
+      landUseType?: string;
+      excludeLandUse?: string;
+      thandaper?: string;
       sellerType?: string;
       bhk?: string;
       furnishing?: string;
@@ -234,6 +246,20 @@ export async function listingRoutes(fastify: FastifyInstance) {
     }
     if (q.titleStatus) {
       metaFilter.titleStatus = { in: q.titleStatus.split(',').map((s) => s.trim()) };
+    }
+    if (q.landUseType) {
+      metaFilter.landUseType = {
+        in: q.landUseType.split(',').map((s) => s.trim()) as LandUseType[],
+      };
+    } else if (q.excludeLandUse) {
+      const excluded = q.excludeLandUse.split(',').map((s) => s.trim()) as LandUseType[];
+      metaFilter.OR = [
+        { landUseType: { notIn: excluded } },
+        { landUseType: null },
+      ];
+    }
+    if (q.thandaper === 'YES') {
+      metaFilter.thandaper = DocAvailability.YES;
     }
     if (q.bhk) {
       metaFilter.bhk = { in: q.bhk.split(',').map((s) => s.trim()) };
@@ -402,6 +428,15 @@ export async function listingRoutes(fastify: FastifyInstance) {
         roadWidthFt?: number;
         titleStatus?: string;
         bankApproved?: boolean;
+        surveyNumber?: string;
+        landUseType?: LandUseType;
+        deedOrigin?: DeedOrigin;
+        titleDeed?: DocAvailability;
+        encumbranceCertificate?: DocAvailability;
+        thandaper?: DocAvailability;
+        digitalSketch?: DocAvailability;
+        landTaxReceipt?: DocAvailability;
+        possessionCertificate?: DocAvailability;
         boundaryPolygon?: [number, number][];
         mappedAreaSqFt?: number;
       };
@@ -513,6 +548,15 @@ export async function listingRoutes(fastify: FastifyInstance) {
             roadWidthFt: meta.roadWidthFt ?? null,
             titleStatus: meta.titleStatus ?? null,
             bankApproved: meta.bankApproved ?? false,
+            surveyNumber: meta.surveyNumber?.trim() || null,
+            landUseType: meta.landUseType ?? null,
+            deedOrigin: meta.deedOrigin ?? null,
+            titleDeed: meta.titleDeed ?? DocAvailability.NOT_STATED,
+            encumbranceCertificate: meta.encumbranceCertificate ?? DocAvailability.NOT_STATED,
+            thandaper: meta.thandaper ?? DocAvailability.NOT_STATED,
+            digitalSketch: meta.digitalSketch ?? DocAvailability.NOT_STATED,
+            landTaxReceipt: meta.landTaxReceipt ?? DocAvailability.NOT_STATED,
+            possessionCertificate: meta.possessionCertificate ?? DocAvailability.NOT_STATED,
             boundaryPolygon: meta.boundaryPolygon ?? undefined,
             mappedAreaSqFt: meta.mappedAreaSqFt ?? null,
           },

@@ -16,6 +16,9 @@ export interface ListingsQueryParams {
   minRoadWidthFt?: number;
   boundaryWall?: boolean;
   titleStatus?: string;
+  landUseType?: string;
+  excludeLandUse?: string;
+  thandaper?: 'YES';
   sellerType?: 'INDIVIDUAL' | 'BUSINESS';
   bhk?: string;
   furnishing?: string;
