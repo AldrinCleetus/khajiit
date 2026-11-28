@@ -1,90 +1,51 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import pg from 'pg';
 import dotenv from 'dotenv';
+import { prisma } from './db.js';
+import { listingRoutes } from './routes/listings.js';
+import { conversationRoutes } from './routes/conversations.js';
+import { uploadRoutes } from './routes/uploads.js';
+import { favoriteRoutes } from './routes/favorites.js';
 
 dotenv.config();
 
 const fastify = Fastify({
   logger: true,
+  bodyLimit: 12 * 1024 * 1024, // 12MB for base64 image uploads
 });
-
-let prisma: PrismaClient | null = null;
-try {
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-  const adapter = new PrismaPg(pool);
-  prisma = new PrismaClient({ adapter });
-} catch (e) {
-  fastify.log.warn('Prisma client not connected to PostgreSQL: ' + (e as Error).message);
-}
 
 fastify.register(cors, {
   origin: true,
 });
 
-// Basic health check route
-fastify.get('/api/health', async (request, reply) => {
+fastify.get('/api/health', async () => {
+  let postgresConnected = false;
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    postgresConnected = true;
+  } catch {
+    postgresConnected = false;
+  }
+
   return {
     status: 'ok',
-    message: 'Khajiit API is running',
+    message: 'Khajiit Real Estate API is running',
     timestamp: new Date().toISOString(),
-    postgresConnected: prisma !== null,
+    postgresConnected,
   };
 });
 
-// Pre-populated Device Catalog Autocomplete Endpoint
-fastify.get('/api/catalog/devices', async (request, reply) => {
-  return [
-    {
-      id: 'dev-1',
-      brand: 'Apple',
-      model: 'iPhone 15 Pro',
-      ramOptions: ['8GB'],
-      storageOptions: ['128GB', '256GB', '512GB', '1TB'],
-      launchMsrp: 134900,
-      referenceUsedMin: 85000,
-      referenceUsedMax: 95000,
-    },
-    {
-      id: 'dev-2',
-      brand: 'Apple',
-      model: 'iPhone 14',
-      ramOptions: ['6GB'],
-      storageOptions: ['128GB', '256GB', '512GB'],
-      launchMsrp: 79900,
-      referenceUsedMin: 45000,
-      referenceUsedMax: 52000,
-    },
-    {
-      id: 'dev-3',
-      brand: 'Samsung',
-      model: 'Galaxy S24 Ultra',
-      ramOptions: ['12GB'],
-      storageOptions: ['256GB', '512GB', '1TB'],
-      launchMsrp: 129999,
-      referenceUsedMin: 88000,
-      referenceUsedMax: 98000,
-    },
-    {
-      id: 'dev-4',
-      brand: 'OnePlus',
-      model: 'OnePlus 12',
-      ramOptions: ['12GB', '16GB'],
-      storageOptions: ['256GB', '512GB'],
-      launchMsrp: 64999,
-      referenceUsedMin: 42000,
-      referenceUsedMax: 48000,
-    },
-  ];
-});
+fastify.register(uploadRoutes);
+fastify.register(listingRoutes);
+fastify.register(conversationRoutes);
+fastify.register(favoriteRoutes);
 
-// Start the server
+const port = Number(process.env.PORT) || 3001;
+
 const start = async () => {
   try {
-    await fastify.listen({ port: 3001, host: '0.0.0.0' });
-    fastify.log.info('Khajiit API server listening on http://localhost:3001');
+    await fastify.listen({ port, host: '0.0.0.0' });
+    fastify.log.info(`Khajiit Real Estate API listening on http://127.0.0.1:${port}`);
   } catch (err) {
     fastify.log.error(err);
     process.exit(1);

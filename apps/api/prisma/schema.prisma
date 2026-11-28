@@ -1,4 +1,4 @@
-// Prisma schema for Khajiit Backend API
+// Prisma schema for Khajiit Real Estate API (Land & Plots + Houses & Apartments)
 
 generator client {
   provider        = "prisma-client-js"
@@ -22,10 +22,9 @@ enum ListingType {
   REQUESTING
 }
 
-enum MainCategory {
-  PROPERTIES
-  MOBILES
-  ELECTRONICS
+enum PropertyCategory {
+  LAND_PLOTS
+  HOUSES_APARTMENTS
 }
 
 enum ValuationTier {
@@ -35,42 +34,12 @@ enum ValuationTier {
   PENDING
 }
 
-enum ItemCondition {
-  NEW
-  USED_LIKE_NEW
-  USED_GOOD
-  USED_FAIR
-  FOR_PARTS
-}
-
 enum PriceType {
   SALE
   RENT
 }
 
-// ── Pre-Populated Device Catalog (Mobiles & Tablets + Cold-Start Pricing) ──
-
-model DeviceCatalog {
-  id               String           @id @default(uuid())
-  category         MainCategory     @default(MOBILES)
-  subcategory      String           // "Mobile Phones", "Tablets"
-  brand            String           // "Apple", "Samsung", "OnePlus"
-  model            String           // "iPhone 15 Pro"
-  ramOptions       String[]         // ["8GB"]
-  storageOptions   String[]         // ["128GB", "256GB", "512GB", "1TB"]
-  
-  // Baseline Pricing for Cold-Start Valuation Worker
-  launchMsrp       Decimal          @db.Decimal(12, 2)
-  referenceUsedMin Decimal          @db.Decimal(12, 2)
-  referenceUsedMax Decimal          @db.Decimal(12, 2)
-  
-  mobileListings   MobileMetadata[]
-  
-  @@unique([brand, model])
-  @@index([brand, model])
-}
-
-// ── User & Business Storefront ─────────────────────────────────────────
+// ── User & Developer / Storefront ──────────────────────────────────────
 
 model User {
   id                  String         @id @default(uuid())
@@ -80,17 +49,17 @@ model User {
   name                String
   avatarUrl           String?
   userType            UserType       @default(INDIVIDUAL)
-  
+
   // Verification flags
   isPhoneVerified     Boolean        @default(false)
   isIdVerified        Boolean        @default(false)
-  
+
   // Metrics
   dealCount           Int            @default(0)
   avgRating           Float          @default(0.0)
   reviewCount         Int            @default(0)
   responseTimeMin     Int            @default(15)
-  
+
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
@@ -109,71 +78,72 @@ model StoreProfile {
   id              String         @id @default(uuid())
   userId          String         @unique
   user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+
   storeName       String
   gstin           String?        @unique
   isGstVerified   Boolean        @default(false)
-  
+
   shopAddress     String
   landmark        String?
   city            String
   pincode         String
   latitude        Float
   longitude       Float
-  
+
   bannerUrl       String?
-  operatingHours  Json           // { mon_sat: "10:00-21:00", sun: "11:00-19:00" }
-  policies        Json?          // { returnDays: 7, exchangeAccepted: true, emiAvailable: true }
-  
+  operatingHours  Json
+  policies        Json?
+
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 }
 
-// ── Core Listings (Static Masked Coordinates + PostGIS Point) ──────────
+// ── Core Property Listings (PostGIS Point + Polygon) ──────────────────
 
 model Listing {
   id                String            @id @default(uuid())
   sellerId          String
   seller            User              @relation(fields: [sellerId], references: [id], onDelete: Cascade)
-  
+
   listingType       ListingType       @default(OFFERING)
-  category          MainCategory
-  subcategory       String
-  
+  category          PropertyCategory
+  subcategory       String            // e.g. "Residential Plot", "Apartment", "Independent House"
+
   title             String
   description       String
-  price             Decimal           @db.Decimal(12, 2)
+  price             Decimal           @db.Decimal(14, 2)
   negotiable        Boolean           @default(true)
-  
-  // Market Valuation Engine
+
+  // Market Valuation Engine (₹/sq.ft or ₹/cent locality medians)
   valuation         ValuationTier     @default(PENDING)
-  marketEstimateMin Decimal?          @db.Decimal(12, 2)
-  marketEstimateMax Decimal?          @db.Decimal(12, 2)
-  
-  // Location & Dual-Tier Geospatial Privacy
-  locationName      String            // e.g. "Indiranagar, Bengaluru"
-  latitude          Float             // Private: Only exposed for PROPERTIES
-  longitude         Float             // Private: Only exposed for PROPERTIES
-  maskedLat         Float             // Public: Generated ONCE on creation for MOBILES/ELECTRONICS
-  maskedLng         Float             // Public: Generated ONCE on creation for MOBILES/ELECTRONICS
-  privacyRadiusM    Int               @default(1500)
+  marketEstimateMin Decimal?          @db.Decimal(14, 2)
+  marketEstimateMax Decimal?          @db.Decimal(14, 2)
+
+  // Location & PostGIS Spatial Indexing
+  locationName      String            // e.g. "Devanahalli, Bengaluru"
+  locality          String?           // e.g. "Devanahalli"
+  city              String?           // e.g. "Bengaluru"
+  latitude          Float
+  longitude         Float
+  maskedLat         Float?
+  maskedLng         Float?
+  privacyRadiusM    Int               @default(0)
   locationPoint     Unsupported("geography(Point, 4326)")?
-  
-  exchangeMethods   String[]
+
+  exchangeMethods   String[]          // e.g. ["Registration", "Direct Agreement"]
   tags              String[]
+  isFeatured        Boolean           @default(false)
   status            String            @default("ACTIVE") // ACTIVE, SOLD, ARCHIVED
-  
+
   images            ListingImage[]
   purchaseOptions   PurchaseOption[]
   offers            Offer[]
   reviews           Review[]
   favorites         Favorite[]
   conversations     Conversation[]
-  
+
   propertyMeta      PropertyMetadata?
-  mobileMeta        MobileMetadata?
-  electronicsMeta   ElectronicsMetadata?
-  
+
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -195,95 +165,55 @@ model PurchaseOption {
   id          String   @id @default(uuid())
   listingId   String
   listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  title       String   // e.g. "Camera + Lens (Full Bundle)" or "28-70mm Lens Only"
-  price       Decimal  @db.Decimal(12, 2)
+  title       String   // e.g. "Outright Land Purchase" or "Plot + Construction Package"
+  price       Decimal  @db.Decimal(14, 2)
   isDefault   Boolean  @default(false)
-  
+
   offers      Offer[]
 }
 
-// ── Category-Specific Metadata Tables ─────────────────────────────────
+// ── Property Metadata (Land & Plots + Houses & Apartments) ────────────
 
 model PropertyMetadata {
   id                  String       @id @default(uuid())
   listingId           String       @unique
   listing             Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  
+
   priceType           PriceType    @default(SALE)
   securityDeposit     Decimal?     @db.Decimal(12, 2)
-  
-  // Area Specs
+
+  // Normalized Area for Uniform Spatial & Unit Filtering
+  areaSqFt            Float?       // Canonical sq.ft across plots & homes
   carpetAreaSqFt      Float?
   builtUpAreaSqFt     Float?
   plotArea            Float?
-  plotUnit            String?      // "Sq. Ft.", "Cent", "Acre"
-  pricePerSqFt        Decimal?     @db.Decimal(10, 2)
-  
-  // Residential
+  plotUnit            String?      // "Sq. Ft.", "Cent", "Acre", "Sq. Yard"
+  pricePerSqFt        Decimal?     @db.Decimal(12, 2)
+
+  // Residential (Houses & Apartments)
   bhk                 String?      // "1", "2", "3", "4", "4+"
   bathrooms           Int?
   furnishing          String?      // "Furnished", "Semi-Furnished", "Unfurnished"
   floorNo             Int?
   totalFloors         Int?
   carParking          Boolean      @default(false)
-  
-  // Land & Commercial
+
+  // Land & Plots
   dimensions          String?      // "40 x 60 ft"
-  facing              String?      // "East", "North"
+  facing              String?      // "East", "North", etc.
   boundaryWall        Boolean      @default(false)
   roadWidthFt         Float?
-  
+  titleStatus         String?      // "A-Khata", "B-Khata", "Clear Title", "DTCP Approved", "RERA Approved"
+  bankApproved        Boolean      @default(false)
+
   // GeoJSON for frontend rendering + Native PostGIS Polygon for spatial validation
-  boundaryPolygon     Json?
+  boundaryPolygon     Json?        // Array of [lat, lng] pairs or GeoJSON
   boundaryGeom        Unsupported("geometry(Polygon, 4326)")?
   mappedAreaSqFt      Float?
 
   @@index([boundaryGeom], type: Gist)
-}
-
-model MobileMetadata {
-  id                  String         @id @default(uuid())
-  listingId           String         @unique
-  listing             Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  
-  deviceCatalogId     String?
-  deviceCatalog       DeviceCatalog? @relation(fields: [deviceCatalogId], references: [id])
-  isCustomModel       Boolean        @default(false) // True if user clicked "Enter model manually"
-  
-  brand               String
-  model               String
-  condition           ItemCondition
-  ram                 String?        // "8GB"
-  storage             String?        // "256GB"
-  batteryHealthPct    Int?           // 94
-  
-  includedInBox       String[]       // ["Original Box", "Charger", "Invoice"]
-  warrantyStatus      String         // "Under Warranty", "Out of Warranty"
-  invoiceAvailable    Boolean        @default(false)
-}
-
-model ElectronicsMetadata {
-  id                  String       @id @default(uuid())
-  listingId           String       @unique
-  listing             Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  
-  brand               String
-  model               String
-  condition           ItemCondition
-  ageOfItem           String       // "< 6 months", "1-2 Years"
-  invoiceAvailable    Boolean      @default(false)
-  underWarranty       Boolean      @default(false)
-  
-  // Dynamic Specs stored as typed attributes
-  shutterCount        Int?
-  mountType           String?
-  sensorFormat        String?
-  cpu                 String?
-  ram                 String?
-  storageTypeSize     String?
-  gpu                 String?
-  screenSize          String?
-  displayTech         String?
+  @@index([priceType, bhk])
+  @@index([facing, titleStatus])
 }
 
 // ── Bidding, Trust & Social Features ──────────────────────────────────
@@ -294,14 +224,14 @@ model Offer {
   listing          Listing         @relation(fields: [listingId], references: [id], onDelete: Cascade)
   purchaseOptionId String?
   purchaseOption   PurchaseOption? @relation(fields: [purchaseOptionId], references: [id], onDelete: SetNull)
-  
+
   buyerId          String
   buyer            User            @relation(fields: [buyerId], references: [id])
-  
-  amount           Decimal         @db.Decimal(12, 2)
+
+  amount           Decimal         @db.Decimal(14, 2)
   isBinding        Boolean         @default(true)
   status           String          @default("PENDING") // PENDING, ACCEPTED, DECLINED, EXPIRED
-  
+
   createdAt        DateTime        @default(now())
 
   @@index([listingId, amount(sort: Desc)])
@@ -315,11 +245,11 @@ model Review {
   reviewer        User         @relation("ReviewsWritten", fields: [reviewerId], references: [id])
   sellerId        String
   seller          User         @relation("ReviewsReceived", fields: [sellerId], references: [id])
-  
-  rating          Int          // 1-5
+
+  rating          Int
   comment         String
-  tags            String[]     // ["Original bill provided", "Smooth pickup"]
-  
+  tags            String[]
+
   createdAt       DateTime     @default(now())
 }
 
@@ -341,15 +271,14 @@ model Conversation {
   id            String    @id @default(uuid())
   listingId     String
   listing       Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  
+
   buyerId       String
   buyer         User      @relation("BuyerConversations", fields: [buyerId], references: [id])
   sellerId      String
   seller        User      @relation("SellerConversations", fields: [sellerId], references: [id])
-  
-  // Phone numbers remain masked until seller explicitly shares pickup details
+
   phoneRevealed Boolean   @default(false)
-  
+
   messages      Message[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -363,13 +292,12 @@ model Message {
   conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   senderId          String
   sender            User         @relation(fields: [senderId], references: [id])
-  
+
   body              String
-  
-  // Populated by the Anti-Scam Regex Interceptor (UPI QR / Courier / Advance Fee triggers)
+
   isScamFlagged     Boolean      @default(false)
-  scamWarningReason String?      // e.g. "Potential UPI QR / Advance Payment Scam Detected"
-  
+  scamWarningReason String?
+
   createdAt         DateTime     @default(now())
 
   @@index([conversationId, createdAt])

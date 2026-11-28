@@ -10,13 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LandRouteImport } from './routes/land'
 import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as SellRouteImport } from './routes/sell'
+import { Route as HomesIndexRouteImport } from './routes/homes/index'
+import { Route as HomesBuyRouteImport } from './routes/homes/buy'
+import { Route as HomesRentRouteImport } from './routes/homes/rent'
 import { Route as ListingListingIdRouteImport } from './routes/listing/$listingId'
+import { Route as SellHomeRouteImport } from './routes/sell/home'
+import { Route as SellLandRouteImport } from './routes/sell/land'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LandRoute = LandRouteImport.update({
+  id: '/land',
+  path: '/land',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -24,9 +34,19 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SellRoute = SellRouteImport.update({
-  id: '/sell',
-  path: '/sell',
+const HomesIndexRoute = HomesIndexRouteImport.update({
+  id: '/homes/',
+  path: '/homes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomesBuyRoute = HomesBuyRouteImport.update({
+  id: '/homes/buy',
+  path: '/homes/buy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HomesRentRoute = HomesRentRouteImport.update({
+  id: '/homes/rent',
+  path: '/homes/rent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ListingListingIdRoute = ListingListingIdRouteImport.update({
@@ -34,39 +54,97 @@ const ListingListingIdRoute = ListingListingIdRouteImport.update({
   path: '/listing/$listingId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SellHomeRoute = SellHomeRouteImport.update({
+  id: '/sell/home',
+  path: '/sell/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SellLandRoute = SellLandRouteImport.update({
+  id: '/sell/land',
+  path: '/sell/land',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/land': typeof LandRoute
   '/profile': typeof ProfileRoute
-  '/sell': typeof SellRoute
+  '/homes/buy': typeof HomesBuyRoute
+  '/homes/rent': typeof HomesRentRoute
   '/listing/$listingId': typeof ListingListingIdRoute
+  '/sell/home': typeof SellHomeRoute
+  '/sell/land': typeof SellLandRoute
+  '/homes/': typeof HomesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/land': typeof LandRoute
   '/profile': typeof ProfileRoute
-  '/sell': typeof SellRoute
+  '/homes/buy': typeof HomesBuyRoute
+  '/homes/rent': typeof HomesRentRoute
   '/listing/$listingId': typeof ListingListingIdRoute
+  '/sell/home': typeof SellHomeRoute
+  '/sell/land': typeof SellLandRoute
+  '/homes': typeof HomesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/land': typeof LandRoute
   '/profile': typeof ProfileRoute
-  '/sell': typeof SellRoute
+  '/homes/buy': typeof HomesBuyRoute
+  '/homes/rent': typeof HomesRentRoute
   '/listing/$listingId': typeof ListingListingIdRoute
+  '/sell/home': typeof SellHomeRoute
+  '/sell/land': typeof SellLandRoute
+  '/homes/': typeof HomesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/profile' | '/sell' | '/listing/$listingId'
+  fullPaths:
+    | '/'
+    | '/land'
+    | '/profile'
+    | '/homes/buy'
+    | '/homes/rent'
+    | '/listing/$listingId'
+    | '/sell/home'
+    | '/sell/land'
+    | '/homes/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/profile' | '/sell' | '/listing/$listingId'
-  id: '__root__' | '/' | '/profile' | '/sell' | '/listing/$listingId'
+  to:
+    | '/'
+    | '/land'
+    | '/profile'
+    | '/homes/buy'
+    | '/homes/rent'
+    | '/listing/$listingId'
+    | '/sell/home'
+    | '/sell/land'
+    | '/homes'
+  id:
+    | '__root__'
+    | '/'
+    | '/land'
+    | '/profile'
+    | '/homes/buy'
+    | '/homes/rent'
+    | '/listing/$listingId'
+    | '/sell/home'
+    | '/sell/land'
+    | '/homes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LandRoute: typeof LandRoute
   ProfileRoute: typeof ProfileRoute
-  SellRoute: typeof SellRoute
+  HomesBuyRoute: typeof HomesBuyRoute
+  HomesRentRoute: typeof HomesRentRoute
   ListingListingIdRoute: typeof ListingListingIdRoute
+  SellHomeRoute: typeof SellHomeRoute
+  SellLandRoute: typeof SellLandRoute
+  HomesIndexRoute: typeof HomesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -78,6 +156,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/land': {
+      id: '/land'
+      path: '/land'
+      fullPath: '/land'
+      preLoaderRoute: typeof LandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -85,11 +170,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sell': {
-      id: '/sell'
-      path: '/sell'
-      fullPath: '/sell'
-      preLoaderRoute: typeof SellRouteImport
+    '/homes/': {
+      id: '/homes/'
+      path: '/homes'
+      fullPath: '/homes/'
+      preLoaderRoute: typeof HomesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/homes/buy': {
+      id: '/homes/buy'
+      path: '/homes/buy'
+      fullPath: '/homes/buy'
+      preLoaderRoute: typeof HomesBuyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/homes/rent': {
+      id: '/homes/rent'
+      path: '/homes/rent'
+      fullPath: '/homes/rent'
+      preLoaderRoute: typeof HomesRentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/listing/$listingId': {
@@ -99,14 +198,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ListingListingIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sell/home': {
+      id: '/sell/home'
+      path: '/sell/home'
+      fullPath: '/sell/home'
+      preLoaderRoute: typeof SellHomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sell/land': {
+      id: '/sell/land'
+      path: '/sell/land'
+      fullPath: '/sell/land'
+      preLoaderRoute: typeof SellLandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LandRoute: LandRoute,
   ProfileRoute: ProfileRoute,
-  SellRoute: SellRoute,
+  HomesBuyRoute: HomesBuyRoute,
+  HomesRentRoute: HomesRentRoute,
   ListingListingIdRoute: ListingListingIdRoute,
+  SellHomeRoute: SellHomeRoute,
+  SellLandRoute: SellLandRoute,
+  HomesIndexRoute: HomesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

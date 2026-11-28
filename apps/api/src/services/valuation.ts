@@ -1,113 +1,81 @@
 /**
- * Two-Stage Hybrid Market Valuation Engine (No AI Buzzwords)
+ * Real Estate Locality Valuation Engine (₹/sq.ft & ₹/cent)
  *
- * Implements deterministic statistical benchmarking:
- * - Stage 1 (Cold-Start / Low-Volume, < 5 completed sales):
- *   Uses DeviceCatalog baseline MSRP, annual depreciation matrix, and condition multipliers.
- * - Stage 2 (Liquid Market, >= 5 completed sales):
- *   Computes empirical P25/P75 quartiles from local historical sales.
+ * Evaluates a property listing against local active/sold peers in the same
+ * category + priceType + locality/city using deterministic median & IQR bands.
  */
 
 export type ValuationTier = 'GREAT_DEAL' | 'FAIR_PRICE' | 'OVERPRICED' | 'PENDING';
 
-export type ItemCondition = 'NEW' | 'USED_LIKE_NEW' | 'USED_GOOD' | 'USED_FAIR' | 'FOR_PARTS';
-
-export const CONDITION_MULTIPLIERS: Record<ItemCondition, number> = {
-  NEW: 0.95,
-  USED_LIKE_NEW: 0.85,
-  USED_GOOD: 0.70,
-  USED_FAIR: 0.50,
-  FOR_PARTS: 0.20,
-};
-
-export const ANNUAL_DEPRECIATION_RATES: Record<string, number> = {
-  MOBILES: 0.20, // 20% annual depreciation
-  ELECTRONICS_CAMERAS: 0.12, // 12% annual depreciation for lenses/cameras
-  ELECTRONICS_LAPTOPS: 0.20, // 20% annual depreciation
-  DEFAULT: 0.18,
-};
-
-export interface Stage1Input {
-  launchMsrp: number;
-  condition: ItemCondition;
-  ageInYears?: number;
-  category?: string;
-}
-
-export interface ValuationResult {
+export interface PropertyValuationResult {
   tier: ValuationTier;
-  marketMin: number;
-  marketMax: number;
-  valuationMode: 'CATALOG_COLD_START' | 'EMPIRICAL_QUARTILES';
+  ratePerSqFt: number;
+  medianRatePerSqFt: number;
+  marketEstimateMin: number;
+  marketEstimateMax: number;
   sampleCount: number;
 }
 
-/**
- * Stage 1: Cold-Start / Catalog Benchmark
- * Base Benchmark = launchMsrp * (1 - deprRate)^age * Condition Multiplier
- * Fair Range = [0.92 * Base, 1.08 * Base]
- */
-export function calculateColdStartValuation(
-  listingPrice: number,
-  input: Stage1Input
-): ValuationResult {
-  const deprRate = ANNUAL_DEPRECIATION_RATES[input.category ?? 'MOBILES'] ?? ANNUAL_DEPRECIATION_RATES.DEFAULT;
-  const age = Math.max(0, input.ageInYears ?? 1);
-  const conditionMult = CONDITION_MULTIPLIERS[input.condition] ?? 0.70;
+export function calculatePropertyValuation(
+  totalPrice: number,
+  areaSqFt: number | null | undefined,
+  peerRatesPerSqFt: number[],
+  fallbackLocalityMedianRate?: number
+): PropertyValuationResult {
+  if (!areaSqFt || areaSqFt <= 0 || totalPrice <= 0) {
+    return {
+      tier: 'PENDING',
+      ratePerSqFt: 0,
+      medianRatePerSqFt: 0,
+      marketEstimateMin: 0,
+      marketEstimateMax: 0,
+      sampleCount: 0,
+    };
+  }
 
-  const baseBenchmark = input.launchMsrp * Math.pow(1 - deprRate, age) * conditionMult;
-  const marketMin = Math.round(baseBenchmark * 0.92);
-  const marketMax = Math.round(baseBenchmark * 1.08);
+  const ratePerSqFt = Math.round(totalPrice / areaSqFt);
+  const validPeers = peerRatesPerSqFt.filter((r) => r > 0).sort((a, b) => a - b);
+
+  let medianRate: number;
+  let lowRate: number;
+  let highRate: number;
+
+  if (validPeers.length >= 3) {
+    const mid = Math.floor(validPeers.length / 2);
+    medianRate =
+      validPeers.length % 2 === 0
+        ? (validPeers[mid - 1] + validPeers[mid]) / 2
+        : validPeers[mid];
+    const p25 = validPeers[Math.floor(validPeers.length * 0.25)];
+    const p75 = validPeers[Math.floor(validPeers.length * 0.75)];
+    lowRate = Math.min(p25, medianRate * 0.92);
+    highRate = Math.max(p75, medianRate * 1.08);
+  } else {
+    medianRate = fallbackLocalityMedianRate && fallbackLocalityMedianRate > 0
+      ? fallbackLocalityMedianRate
+      : ratePerSqFt;
+    lowRate = medianRate * 0.92;
+    highRate = medianRate * 1.08;
+  }
+
+  const marketEstimateMin = Math.round(lowRate * areaSqFt);
+  const marketEstimateMax = Math.round(highRate * areaSqFt);
 
   let tier: ValuationTier = 'FAIR_PRICE';
-  if (listingPrice < marketMin) {
+  if (validPeers.length === 0 && !fallbackLocalityMedianRate) {
+    tier = 'PENDING';
+  } else if (ratePerSqFt < lowRate) {
     tier = 'GREAT_DEAL';
-  } else if (listingPrice > marketMax) {
+  } else if (ratePerSqFt > highRate) {
     tier = 'OVERPRICED';
   }
 
   return {
     tier,
-    marketMin,
-    marketMax,
-    valuationMode: 'CATALOG_COLD_START',
-    sampleCount: 0,
-  };
-}
-
-/**
- * Stage 2: Empirical Market Quartile Engine (>= 5 completed sales)
- * Computes P25 and P75 percentiles.
- */
-export function calculateEmpiricalValuation(
-  listingPrice: number,
-  historicalSalePrices: number[]
-): ValuationResult {
-  if (historicalSalePrices.length < 5) {
-    throw new Error('Empirical valuation requires at least 5 completed sale records.');
-  }
-
-  const sorted = [...historicalSalePrices].sort((a, b) => a - b);
-  const n = sorted.length;
-
-  const p25Index = Math.floor(n * 0.25);
-  const p75Index = Math.floor(n * 0.75);
-
-  const marketMin = sorted[p25Index];
-  const marketMax = sorted[p75Index];
-
-  let tier: ValuationTier = 'FAIR_PRICE';
-  if (listingPrice < marketMin) {
-    tier = 'GREAT_DEAL';
-  } else if (listingPrice > marketMax) {
-    tier = 'OVERPRICED';
-  }
-
-  return {
-    tier,
-    marketMin,
-    marketMax,
-    valuationMode: 'EMPIRICAL_QUARTILES',
-    sampleCount: n,
+    ratePerSqFt,
+    medianRatePerSqFt: Math.round(medianRate),
+    marketEstimateMin,
+    marketEstimateMax,
+    sampleCount: validPeers.length,
   };
 }
